@@ -1,0 +1,42 @@
+name: Publish redirects
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: _site
+      - name: Replace the published site with redirects
+        run: |
+          git -C _site rm -r --ignore-unmatch .
+          cp index.html 404.html .nojekyll _site/
+          cd _site
+          git add index.html 404.html .nojekyll
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish URL migration redirects"
+          git push origin HEAD:gh-pages
+      - name: Build GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh api --method POST "repos/$GH_REPO/pages/builds" --silent
